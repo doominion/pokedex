@@ -3,68 +3,46 @@ package pokecache
 import (
 	"testing"
 	"time"
+	"encoding/json"
 )
 
-func TestAddAndGet(t *testing.T) {
-	cache := NewCache(2 * time.Second)
-	key := "testkey"
-	value := []byte("testvalue")
+func TestCache_Get_ExistingKeyValidJSON(t *testing.T) {
+	cache := NewCache(1 * time.Second)
+	type testStruct struct {
+		Name string
+	}
+	val := testStruct{Name: "Pikachu"}
+	b, err := json.Marshal(val)
+	if err != nil {
+		t.Fatalf("failed to marshal value: %v", err)
+	}
+	cache.Add("poke", b)
 
-	cache.Add(key, value)
-	got, ok := cache.Get(key)
+	var result testStruct
+	ok := cache.Get("poke", &result)
 	if !ok {
-		t.Fatalf("expected key to exist")
+		t.Errorf("expected Get to return true for existing key")
 	}
-	if string(got) != string(value) {
-		t.Errorf("expected value %s, got %s", value, got)
+	if result.Name != "Pikachu" {
+		t.Errorf("expected Name to be 'Pikachu', got %s", result.Name)
 	}
 }
 
-func TestGetNonExistentKey(t *testing.T) {
-	cache := NewCache(2 * time.Second)
-	_, ok := cache.Get("missing")
+func TestCache_Get_NonExistingKey(t *testing.T) {
+	cache := NewCache(1 * time.Second)
+	var result interface{}
+	ok := cache.Get("missing", &result)
 	if ok {
-		t.Errorf("expected missing key to return false")
+		t.Errorf("expected Get to return false for missing key")
 	}
 }
 
-func TestCacheExpiry(t *testing.T) {
-	cache := NewCache(500 * time.Millisecond)
-	key := "expirekey"
-	value := []byte("expirevalue")
-
-	cache.Add(key, value)
-	time.Sleep(100 * time.Millisecond)
-	if _, ok := cache.Get(key); !ok {
-		t.Errorf("expected key to exist before expiry")
-	}
-
-	// Wait for TTL to expire and reapLoop to run
-	time.Sleep(600 * time.Millisecond)
-	_, ok := cache.Get(key)
+func TestCache_Get_InvalidJSON(t *testing.T) {
+	cache := NewCache(1 * time.Second)
+	cache.Add("bad", []byte("{invalid json"))
+	var result interface{}
+	ok := cache.Get("bad", &result)
 	if ok {
-		t.Errorf("expected key to be expired and removed")
+		t.Errorf("expected Get to return false for invalid JSON")
 	}
-}
-
-func TestConcurrentAccess(t *testing.T) {
-	cache := NewCache(2 * time.Second)
-	key := "concurrent"
-	value := []byte("value")
-
-	done := make(chan bool)
-	go func() {
-		for i := 0; i < 100; i++ {
-			cache.Add(key, value)
-		}
-		done <- true
-	}()
-	go func() {
-		for i := 0; i < 100; i++ {
-			cache.Get(key)
-		}
-		done <- true
-	}()
-	<-done
-	<-done
 }

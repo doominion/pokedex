@@ -63,25 +63,21 @@ func (s *ApplicationState) GetLocations(page string) ([]locationResponse, error)
 	resp, err := http.Get(page)
 	if (err != nil) {
 		return []locationResponse{}, fmt.Errorf("Error fetching locations: %v", err)
-		// return nil, errors.New("Error fetching locations", err)
 	}
 	defer resp.Body.Close()
 	
 	if resp.StatusCode != http.StatusOK {
 		return []locationResponse{}, fmt.Errorf("Non-200 response code: %d", resp.StatusCode)
-		// return nil, errors.New("Non-200 response code", nil)
 	}
 
 	data, err := io.ReadAll(resp.Body)
 	if err != nil {
 		return []locationResponse{}, fmt.Errorf("Error reading response body: %v", err)
-		// return nil, errors.New("Error reading response body", err)
 	}
 
 	err = json.Unmarshal(data, &response)
 	if( err != nil) {
 		return []locationResponse{}, fmt.Errorf("Error parsing JSON: %v", err)
-		// return nil, errors.New("Error parsing JSON", err)
 	}
 	
 	fmt.Printf("Fetched %s page\n", page)
